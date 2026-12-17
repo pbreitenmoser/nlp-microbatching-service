@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+pydantic-settings
+prometheus_client
+transformers
+torch
+pytest
+pytest-asyncio
+hypothesis
+httpx

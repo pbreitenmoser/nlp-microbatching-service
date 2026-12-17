@@ -1,0 +1,13 @@
+# Grafana dashboard provider: loads JSON dashboards from the mounted directory.
+# The Compose file mounts ./grafana/dashboards to /var/lib/grafana/dashboards.
+apiVersion: 1
+
+providers:
+  - name: classifier
+    orgId: 1
+    type: file
+    disableDeletion: false
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards

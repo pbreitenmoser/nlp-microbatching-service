@@ -1,0 +1,85 @@
+# NLP Microbatching Service stack.
+#
+#   docker compose up --build                     # classifier, Prometheus, Grafana
+#   docker compose --profile loadtest up --build  # additionally runs the k6 load test
+#
+# Also works with `podman compose`. Configuration is read from `.env` (copy
+# `.env.example`); every value has a default, so the file is optional.
+# Image names are fully qualified so Podman does not need a registry search list.
+
+services:
+  classifier-service:
+    build:
+      context: ./classifier-service
+    image: classifier-service:latest
+    environment:
+      MAX_BATCH_SIZE: ${MAX_BATCH_SIZE:-8}
+      BATCH_WINDOW_MS: ${BATCH_WINDOW_MS:-200}
+      MAX_QUEUE_SIZE: ${MAX_QUEUE_SIZE:-64}
+      REQUEST_TIMEOUT_S: ${REQUEST_TIMEOUT_S:-30}
+      MAX_COMMENT_LENGTH: ${MAX_COMMENT_LENGTH:-2000}
+      LABEL_SET: ${LABEL_SET:-factual criticism,agreement,sarcasm or irony,off-topic comment,outrage or rant,disinformation or conspiracy}
+      MODEL_NAME: ${MODEL_NAME:-facebook/bart-large-mnli}
+      HF_HOME: /model-cache
+    ports:
+      - "8080:8080"
+    volumes:
+      # Named volume: the model is downloaded once and survives restarts.
+      - model-cache:/model-cache
+    healthcheck:
+      # The slim Python image has no curl, so probe with the standard library.
+      # urlopen raises on HTTP 503, so the check fails until the model is loaded.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      # Allows for the first-start model download (about 1.6 GB) and load.
+      start_period: 600s
+    restart: unless-stopped
+
+  prometheus:
+    image: docker.io/prom/prometheus:latest
+    # No depends_on: Prometheus starts during the model download.
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    restart: unless-stopped
+
+  grafana:
+    image: docker.io/grafana/grafana:latest
+    # No depends_on: dashboards are available during the model download.
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    restart: unless-stopped
+
+  k6:
+    image: docker.io/grafana/k6:latest
+    profiles: ["loadtest"]
+    command: ["run", "/scripts/script.js"]
+    environment:
+      TARGET_URL: ${TARGET_URL:-http://classifier-service:8080}
+      START_VUS: ${START_VUS:-1}
+      PEAK_VUS: ${PEAK_VUS:-16}
+      START_DURATION: ${START_DURATION:-30s}
+      RAMP_UP_DURATION: ${RAMP_UP_DURATION:-60s}
+      HOLD_DURATION: ${HOLD_DURATION:-120s}
+      RAMP_DOWN_DURATION: ${RAMP_DOWN_DURATION:-30s}
+      THINK_TIME_S: ${THINK_TIME_S:-0.1}
+      REQUEST_TIMEOUT: ${REQUEST_TIMEOUT:-35s}
+      P95_THRESHOLD_MS: ${P95_THRESHOLD_MS:-5000}
+      ERROR_RATE_THRESHOLD: ${ERROR_RATE_THRESHOLD:-0.01}
+    volumes:
+      - ./loadtest/script.js:/scripts/script.js:ro
+    depends_on:
+      classifier-service:
+        condition: service_healthy
+
+volumes:
+  model-cache:
