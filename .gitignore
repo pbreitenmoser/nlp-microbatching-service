@@ -1,4 +1,23 @@
+# Assignment material (not part of the submission)
 resources/*
+
+# Local configuration and secrets
 src/.env
+
+# Tooling
 .kiro/*
-__pycache__
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.hypothesis/
+*.egg-info/
+
+# OS files
+.DS_Store
+Thumbs.db

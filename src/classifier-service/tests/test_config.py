@@ -13,8 +13,7 @@ _label = st.text(
 )
 
 
-# Feature: nlp-microbatching-service, Property 3: Label set size validation
-# **Validates: Requirements 1.8, 1.9**
+# Property: Label set size validation
 @hsettings(max_examples=200)
 @given(labels=st.lists(_label, min_size=0, max_size=12))
 def test_label_set_size_validation(labels):
@@ -32,8 +31,7 @@ def test_label_set_size_validation(labels):
 _finite = dict(allow_nan=False, allow_infinity=False)
 
 
-# Feature: nlp-microbatching-service, Property 10: Scheduler configuration validation
-# **Validates: Requirements 3.8, 3.9**
+# Property: Scheduler configuration validation
 @hsettings(max_examples=200)
 @given(
     size=st.integers(min_value=-10_000, max_value=10_000),

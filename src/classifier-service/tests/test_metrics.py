@@ -14,11 +14,10 @@ _label_names = st.text(alphabet=string.ascii_letters + string.digits + "_-", min
 _label_sets = st.lists(_label_names, min_size=4, max_size=6, unique=True)
 
 
-# Feature: nlp-microbatching-service, Property 18: Fresh registry exposes every configured label at zero
+# Property: Fresh registry exposes every configured label at zero
 @settings(max_examples=200)
 @given(labels=_label_sets)
 def test_fresh_registry_exposes_every_label_at_zero(labels):
-    """**Validates: Requirements 7.10**"""
     registry = CollectorRegistry()
     metrics = Metrics(registry)
     metrics.init_series(labels)
@@ -57,7 +56,7 @@ _rounds = st.lists(
 )
 
 
-# Feature: nlp-microbatching-service, Property 14: Counters match observed workload
+# Property: Counters match observed workload
 @settings(
     max_examples=100,
     deadline=None,
@@ -65,7 +64,6 @@ _rounds = st.lists(
 )
 @given(rounds=_rounds, max_batch_size=st.integers(min_value=1, max_value=5))
 def test_counters_match_observed_workload(rounds, max_batch_size):
-    """**Validates: Requirements 7.2, 7.3, 8.1**"""
 
     async def scenario():
         engine = FakeClassifierEngine()
@@ -115,7 +113,7 @@ def test_counters_match_observed_workload(rounds, max_batch_size):
     assert by_label == expected_ok
 
 
-# Feature: nlp-microbatching-service, Property 15: Batch-related histograms are internally consistent
+# Property: Batch-related histograms are internally consistent
 # Driven by successful batches only: the scheduler also observes batch_size,
 # batch_inference_duration_seconds and batch_wait_time_seconds for failed batches
 # (but not classification_score), so failed batches would break "equals comments classified".
@@ -129,7 +127,6 @@ def test_counters_match_observed_workload(rounds, max_batch_size):
     max_batch_size=st.integers(min_value=1, max_value=5),
 )
 def test_batch_histograms_are_internally_consistent(rounds, max_batch_size):
-    """**Validates: Requirements 7.4, 7.5, 7.6, 8.8**"""
 
     async def scenario():
         engine = FakeClassifierEngine()
@@ -166,7 +163,7 @@ def test_batch_histograms_are_internally_consistent(rounds, max_batch_size):
     assert _sample(registry, "classification_score_count") == n_comments
 
 
-# Feature: nlp-microbatching-service, Property 16: Queue gauge returns to zero after drain
+# Property: Queue gauge returns to zero after drain
 @settings(
     max_examples=100,
     deadline=None,
@@ -174,7 +171,6 @@ def test_batch_histograms_are_internally_consistent(rounds, max_batch_size):
 )
 @given(rounds=_rounds, max_batch_size=st.integers(min_value=1, max_value=5))
 def test_queue_gauge_returns_to_zero_after_drain(rounds, max_batch_size):
-    """**Validates: Requirements 7.7**"""
 
     async def scenario():
         engine = FakeClassifierEngine()
@@ -205,7 +201,7 @@ def test_queue_gauge_returns_to_zero_after_drain(rounds, max_batch_size):
     assert registry.get_sample_value("microbatch_queue_size") == 0.0
 
 
-# Feature: nlp-microbatching-service, Property 17: Per-label counters sum to the total
+# Property: Per-label counters sum to the total
 @settings(
     max_examples=100,
     deadline=None,
@@ -217,7 +213,6 @@ def test_queue_gauge_returns_to_zero_after_drain(rounds, max_batch_size):
     max_batch_size=st.integers(min_value=1, max_value=5),
 )
 def test_per_label_counters_sum_to_total(labels, rounds, max_batch_size):
-    """**Validates: Requirements 7.8**"""
     async def scenario():
         engine = FakeClassifierEngine(labels=labels)
         registry = CollectorRegistry()
@@ -255,7 +250,7 @@ def test_per_label_counters_sum_to_total(labels, rounds, max_batch_size):
     assert sum(per_label.values()) == total
     assert per_label == {lbl: float(n) for lbl, n in expected.items()}
 # --------------------------------------------------------------------------
-# Unit tests: metric details (Requirements 7.1, 7.9, 8.3, 8.5-8.7, 14.4, 14.5)
+# Unit tests: metric details
 # --------------------------------------------------------------------------
 import threading
 from contextlib import asynccontextmanager
@@ -297,7 +292,7 @@ def _bucket_bounds(registry: CollectorRegistry, name: str) -> list[float]:
     raise AssertionError(f"histogram {name} not registered")
 
 
-# Requirement 7.1: /metrics is valid Prometheus text exposition
+# /metrics is valid Prometheus text exposition
 async def test_metrics_endpoint_output_parses_as_prometheus_text():
     async with running_client() as (client, _app, _e, _r):
         assert (await client.post("/classify", json={"comment": "hello"})).status_code == 200
@@ -316,7 +311,7 @@ async def test_metrics_endpoint_output_parses_as_prometheus_text():
     assert families["model_loaded"].samples[0].value == 1.0
 
 
-# Requirements 7.9, 8.3: latency buckets span 10 ms to 30 s
+# Latency buckets span 10 ms to 30 s
 def test_latency_histogram_buckets_cover_10ms_to_30s():
     registry = CollectorRegistry()
     metrics = Metrics(registry)
@@ -334,7 +329,7 @@ def test_latency_histogram_buckets_cover_10ms_to_30s():
         assert bounds[-1] == float("inf")
 
 
-# Requirement 7.9: batch_size buckets cover 1..Max_Batch_Size
+# batch_size buckets cover 1..Max_Batch_Size
 @pytest.mark.parametrize("max_batch_size", [1, 8, 64, 65, 100, 1000])
 def test_batch_size_buckets_cover_one_to_max_batch_size(max_batch_size):
     registry = CollectorRegistry()
@@ -344,7 +339,7 @@ def test_batch_size_buckets_cover_one_to_max_batch_size(max_batch_size):
     assert max(finite) >= max_batch_size
 
 
-# Requirement 8.5: model_loaded goes 0 -> 1 once the model finishes loading
+# model_loaded goes 0 -> 1 once the model finishes loading
 async def test_model_loaded_transitions_from_0_to_1(monkeypatch):
     release = threading.Event()
 
@@ -373,7 +368,7 @@ async def test_model_loaded_transitions_from_0_to_1(monkeypatch):
     assert registry.get_sample_value("model_loaded") == 0.0  # reset on shutdown
 
 
-# Requirement 8.6: requests_rejected_total{reason="queue_full"} counts HTTP 429
+# requests_rejected_total{reason="queue_full"} counts HTTP 429
 async def test_requests_rejected_total_increments_for_429():
     engine = FakeClassifierEngine(delay_s=0.3)
     cfg = make_settings(MAX_BATCH_SIZE=1, MAX_QUEUE_SIZE=1, BATCH_WINDOW_MS=1)
@@ -387,7 +382,7 @@ async def test_requests_rejected_total_increments_for_429():
     assert _sample(registry, "requests_rejected_total", {"reason": "timeout"}) == 0
 
 
-# Requirement 8.6: requests_rejected_total{reason="timeout"} counts HTTP 504
+# requests_rejected_total{reason="timeout"} counts HTTP 504
 async def test_requests_rejected_total_increments_for_504():
     engine = FakeClassifierEngine(delay_s=0.4)
     cfg = make_settings(REQUEST_TIMEOUT_S=0.05)
@@ -398,7 +393,7 @@ async def test_requests_rejected_total_increments_for_504():
     assert _sample(registry, "requests_rejected_total", {"reason": "queue_full"}) == 0
 
 
-# Requirement 8.7: inference_errors_total counts failed batches (not comments)
+# inference_errors_total counts failed batches (not comments)
 async def test_inference_errors_total_increments_for_failed_batches():
     engine = FakeClassifierEngine(fail_with=RuntimeError("boom"))
     async with running_client(engine) as (client, _app, _e, registry):

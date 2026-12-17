@@ -70,9 +70,8 @@ fake_labels = st.lists(
 )
 
 
-# Feature: nlp-microbatching-service, Property 1: Response echoes comment and
+# Property: Response echoes comment and
 # reports the engine's top label/score
-# **Validates: Requirements 1.2, 1.3, 1.4, 1.5**
 @settings(max_examples=100, deadline=None)
 @given(comment=valid_comments, labels=fake_labels)
 def test_property_1_response_echoes_comment_and_top_result(comment, labels):
@@ -104,9 +103,8 @@ over_length_comments = st.text(
 )
 
 
-# Feature: nlp-microbatching-service, Property 2: Blank or over-length comments
+# Property: Blank or over-length comments
 # are rejected and never reach the engine
-# **Validates: Requirements 2.2, 2.3, 2.4**
 @settings(max_examples=100, deadline=None)
 @given(comment=st.one_of(blank_comments, over_length_comments))
 def test_property_2_blank_or_over_length_comments_are_rejected(comment):
@@ -140,7 +138,6 @@ def assert_error_body(response):
     assert isinstance(body["detail"], str) and body["detail"]
 
 
-# Requirement 2.1
 @pytest.mark.parametrize(
     "kwargs",
     [
@@ -163,7 +160,6 @@ async def test_invalid_requests_return_422_and_skip_engine(client, engine, kwarg
     assert engine.calls == []
 
 
-# Requirement 5.2
 async def test_queue_full_returns_429_with_retry_after():
     engine = FakeClassifierEngine(delay_s=0.3)
     cfg = make_settings(MAX_BATCH_SIZE=1, MAX_QUEUE_SIZE=1, BATCH_WINDOW_MS=1)
@@ -181,7 +177,6 @@ async def test_queue_full_returns_429_with_retry_after():
         assert_error_body(r)
 
 
-# Requirement 5.3
 async def test_timeout_returns_504():
     engine = FakeClassifierEngine(delay_s=0.4)
     cfg = make_settings(REQUEST_TIMEOUT_S=0.05)
@@ -191,7 +186,6 @@ async def test_timeout_returns_504():
     assert_error_body(response)
 
 
-# Requirement 5.4
 async def test_engine_failure_returns_500():
     engine = FakeClassifierEngine(fail_with=RuntimeError("boom"))
     async with running_client(engine) as (client, _app, _e, _r):
@@ -204,7 +198,7 @@ async def test_engine_failure_returns_500():
     assert ok.status_code == 200
 
 
-# Requirements 6.1-6.3: 503 before the model is loaded, 200 after
+# 503 before the model is loaded, 200 after
 async def test_not_ready_until_model_loaded_then_ready(monkeypatch):
     release = threading.Event()
 
@@ -238,7 +232,6 @@ async def test_not_ready_until_model_loaded_then_ready(monkeypatch):
             assert (await client.get("/health")).status_code == 200
 
 
-# Requirement 6.4
 async def test_health_always_200(client):
     for _ in range(3):
         response = await client.get("/health")
@@ -246,7 +239,7 @@ async def test_health_always_200(client):
         assert response.json() == {"status": "ok"}
 
 
-# Requirement 14.3: the event loop keeps serving while a batch is in inference
+# The event loop keeps serving while a batch is in inference
 async def test_requests_served_while_batch_under_inference():
     engine = FakeClassifierEngine(delay_s=0.5)
     cfg = make_settings(MAX_BATCH_SIZE=1, BATCH_WINDOW_MS=1)
@@ -289,9 +282,8 @@ _invalid_request_kwargs = st.one_of(
 _valid_request_kwargs = valid_comments.map(lambda c: {"json": {"comment": c}})
 
 
-# Feature: nlp-microbatching-service, Property 19: HTTP status counters match
+# Property: HTTP status counters match
 # observed responses
-# **Validates: Requirements 8.2, 8.4**
 @settings(max_examples=100, deadline=None)
 @given(requests=st.lists(st.one_of(_valid_request_kwargs, _invalid_request_kwargs),
                          min_size=1, max_size=12))

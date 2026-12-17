@@ -1,4 +1,4 @@
-"""JSON round-trip tests for the API models (Requirement 14.6)."""
+"""JSON round-trip tests for the API models."""
 
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -12,7 +12,6 @@ def test_classify_response_roundtrip_example():
     assert parsed == original
 
 
-# **Validates: Requirements 14.6**
 @settings(max_examples=100)
 @given(
     comment=st.text(),

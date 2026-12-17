@@ -56,7 +56,7 @@ class MicrobatchScheduler:
         self._batch_window_s = batch_window_s
         self._max_queue_size = max_queue_size
         self._owns_executor = executor is None
-        # A single worker guarantees at most one batch under inference (Req 4.3).
+        # A single worker guarantees at most one batch under inference.
         self._executor: Executor = executor or ThreadPoolExecutor(
             max_workers=1, thread_name_prefix="inference"
         )
@@ -144,7 +144,7 @@ class MicrobatchScheduler:
         return None
 
     async def _collect_batch(self, first: PendingItem) -> tuple[list[PendingItem], str]:
-        """Collect items after ``first``. The window starts now (Req 3.4)."""
+        """Collect items after ``first``. The window starts now."""
         loop = asyncio.get_running_loop()
         deadline = loop.time() + self._batch_window_s
         batch = [first]
@@ -159,7 +159,7 @@ class MicrobatchScheduler:
                     item = await asyncio.wait_for(self._queue.get(), timeout=remaining)
                 except asyncio.TimeoutError:
                     break
-            if item.future.done():  # cancelled by timeout/disconnect (Req 5.5)
+            if item.future.done():  # cancelled by timeout/disconnect
                 continue
             batch.append(item)
         reason = "size" if len(batch) >= self._max_batch_size else "timeout"

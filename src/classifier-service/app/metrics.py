@@ -1,4 +1,4 @@
-"""Prometheus collectors for the classifier service (Requirements 7 and 8).
+"""Prometheus collectors for the classifier service.
 
 All collectors are declared on a caller-supplied CollectorRegistry, so tests can use
 an isolated registry per test instead of the global default one.
@@ -9,7 +9,7 @@ from collections.abc import Iterable
 from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram
 
 # 10 ms up to 60 s: covers CPU inference of a full microbatch and the default
-# 200 ms batch window (Requirements 7.9, 8.3).
+# 200 ms batch window.
 LATENCY_BUCKETS: tuple[float, ...] = (
     0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 20.0, 30.0, 60.0,
 )
@@ -49,7 +49,7 @@ class Metrics:
     def __init__(self, registry: CollectorRegistry, max_batch_size: int = 8) -> None:
         self.registry = registry
 
-        # --- Requirement 7 ---
+        # --- Core metrics (from the assignment) ---
         self.comments_classified_total = Counter(
             "comments_classified_total",
             "Comments classified successfully.",
@@ -90,7 +90,7 @@ class Metrics:
             registry=registry,
         )
 
-        # --- Requirement 8 ---
+        # --- Additional operational metrics ---
         self.batch_trigger_total = Counter(
             "batch_trigger_total",
             "Dispatched microbatches, by trigger reason (size or timeout).",

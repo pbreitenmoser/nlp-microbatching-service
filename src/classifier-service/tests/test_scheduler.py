@@ -70,10 +70,7 @@ async def running(scheduler: MicrobatchScheduler):
     comments=st.lists(comment_text, min_size=1, max_size=16),
 )
 def test_size_trigger_dispatches_without_waiting_for_window(comments: list[str]) -> None:
-    """Feature: nlp-microbatching-service, Property 4: Size trigger dispatches without waiting for the window
-
-    **Validates: Requirements 3.2**
-    """
+    """Property: Size trigger dispatches without waiting for the window"""
     window_s = 30.0  # far longer than the test can run
     n = len(comments)
 
@@ -119,10 +116,7 @@ def test_size_trigger_dispatches_without_waiting_for_window(comments: list[str])
 def test_window_trigger_dispatches_partial_batch(
     data: st.DataObject, max_batch_size: int, window_s: float
 ) -> None:
-    """Feature: nlp-microbatching-service, Property 5: Window trigger dispatches a partial batch
-
-    **Validates: Requirements 3.3**
-    """
+    """Property: Window trigger dispatches a partial batch"""
     k = data.draw(st.integers(min_value=1, max_value=max_batch_size - 1), label="k")
     comments = data.draw(st.lists(comment_text, min_size=k, max_size=k), label="comments")
 
@@ -170,10 +164,7 @@ def test_window_trigger_dispatches_partial_batch(
 def test_batch_size_never_exceeds_maximum(
     comments: list[str], max_batch_size: int, window_s: float, gaps: list[float]
 ) -> None:
-    """Feature: nlp-microbatching-service, Property 6: Batch size never exceeds the configured maximum
-
-    **Validates: Requirements 3.5**
-    """
+    """Property: Batch size never exceeds the configured maximum"""
 
     async def scenario() -> tuple[list, FakeClassifierEngine]:
         engine = FakeClassifierEngine()
@@ -215,10 +206,7 @@ def test_batch_size_never_exceeds_maximum(
 def test_fifo_ordering_across_batches(
     comments: list[str], max_batch_size: int, window_s: float, gaps: list[float]
 ) -> None:
-    """Feature: nlp-microbatching-service, Property 7: FIFO ordering
-
-    **Validates: Requirements 3.6**
-    """
+    """Property: FIFO ordering"""
 
     async def scenario() -> FakeClassifierEngine:
         engine = FakeClassifierEngine()
@@ -258,10 +246,7 @@ def test_fifo_ordering_across_batches(
 def test_each_request_receives_its_own_result(
     comments: list[str], max_batch_size: int, window_s: float
 ) -> None:
-    """Feature: nlp-microbatching-service, Property 8: Each request receives its own result
-
-    **Validates: Requirements 3.1, 3.7**
-    """
+    """Property: Each request receives its own result"""
 
     async def scenario() -> tuple[list, FakeClassifierEngine]:
         engine = FakeClassifierEngine()
@@ -299,10 +284,7 @@ def test_each_request_receives_its_own_result(
 def test_batch_invariance(
     comments: list[str], max_batch_size: int, window_s: float, gaps: list[float]
 ) -> None:
-    """Feature: nlp-microbatching-service, Property 9: Batch-invariance
-
-    **Validates: Requirements 3.10**
-    """
+    """Property: Batch-invariance"""
 
     async def scenario() -> list[tuple[str, float]]:
         engine = FakeClassifierEngine()
@@ -347,10 +329,7 @@ def test_at_most_one_batch_in_flight(
     delay_s: float,
     gaps: list[float],
 ) -> None:
-    """Feature: nlp-microbatching-service, Property 11: At most one batch in flight
-
-    **Validates: Requirements 4.3**
-    """
+    """Property: At most one batch in flight"""
 
     async def scenario() -> tuple[list, FakeClassifierEngine]:
         # Slow engine so later batches become ready while an earlier one is still running.
@@ -391,10 +370,7 @@ def test_at_most_one_batch_in_flight(
 def test_engine_failure_fails_only_affected_batch(
     batch_size: int, before: list[str], failing_seed: list[str], after: list[str]
 ) -> None:
-    """Feature: nlp-microbatching-service, Property 12: Engine failure fails only the affected batch
-
-    **Validates: Requirements 5.4**
-    """
+    """Property: Engine failure fails only the affected batch"""
     failing = failing_seed[:batch_size]
     failure = RuntimeError("boom: injected inference failure")
 
@@ -481,10 +457,7 @@ def test_engine_failure_fails_only_affected_batch(
 def test_cancelled_requests_are_skipped(
     comments: list[str], cancel_mask: list[bool], max_batch_size: int
 ) -> None:
-    """Feature: nlp-microbatching-service, Property 13: Cancelled requests are skipped
-
-    **Validates: Requirements 5.5**
-    """
+    """Property: Cancelled requests are skipped"""
     blocker = "b" * 50  # longer than any generated comment, so it is always distinct
     cancelled = [c for c, flag in zip(comments, cancel_mask) if flag]
     kept = [c for c, flag in zip(comments, cancel_mask) if not flag]
@@ -562,7 +535,7 @@ async def _until(predicate, timeout: float = 5.0) -> None:
 
 
 def test_window_starts_when_first_item_is_taken_not_when_enqueued() -> None:
-    """Req 3.4: an item that waited in the queue behind a running batch still
+    """An item that waited in the queue behind a running batch still
     gets a full window once taken, so a later arrival joins its batch.
 
     No injectable clock exists, so timings use wide margins (0.3 s+).
@@ -588,7 +561,7 @@ def test_window_starts_when_first_item_is_taken_not_when_enqueued() -> None:
 
 
 def test_queue_full_raises_queue_full_error() -> None:
-    """Req 4.1: submit() fails fast when the queue holds max_queue_size items."""
+    """submit() fails fast when the queue holds max_queue_size items."""
     from app.scheduler import QueueFullError
 
     async def scenario() -> tuple[bool, float]:
@@ -615,7 +588,7 @@ def test_queue_full_raises_queue_full_error() -> None:
 
 
 def test_graceful_shutdown_completes_in_flight_batch() -> None:
-    """Req 5.6: stop() lets the batch under inference finish and resolve its
+    """stop() lets the batch under inference finish and resolve its
     futures; items still queued fail with SchedulerStoppedError."""
     from app.scheduler import SchedulerStoppedError
 
@@ -638,7 +611,7 @@ def test_graceful_shutdown_completes_in_flight_batch() -> None:
 
 
 def test_engine_runs_off_the_event_loop_thread() -> None:
-    """Req 5.2: classify_batch executes in a worker thread, and the event loop
+    """classify_batch executes in a worker thread, and the event loop
     stays responsive while it blocks."""
     import threading
 

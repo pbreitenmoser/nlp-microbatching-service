@@ -98,7 +98,7 @@ def create_app(
                 await task
             scheduler = state["scheduler"]
             if scheduler is not None:
-                await scheduler.stop()  # finishes the in-flight batch (Req 5.6)
+                await scheduler.stop()  # finishes the in-flight batch
 
     app = FastAPI(title="Classifier Service", lifespan=lifespan)
     app.state.settings = settings

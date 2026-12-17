@@ -198,7 +198,7 @@ The inference engine sits behind the `ClassifierEngine` interface (`app/inferenc
 
 ### Trigger: size is primary, the time window is a safety net
 
-The project notes ask for dispatch when the maximum batch size is reached only. The assignment and grading criteria ask for both triggers (time window and batch size). A size-only trigger would leave a lone request waiting forever when traffic is low. Decision:
+The assignment asks for two triggers: the time window and the maximum batch size. A size-only trigger would leave a lone request waiting forever when traffic is low. Decision:
 
 - **`MAX_BATCH_SIZE` is the primary trigger.** When enough comments are queued the batch goes out immediately, which gives the best throughput under load.
 - **`BATCH_WINDOW_MS` is a safety net** (default 200 ms). It bounds the extra latency a comment can incur while waiting for companions, so single requests at low traffic still complete. Both values are configurable.
@@ -210,7 +210,7 @@ Both triggers are visible in the metric `batch_trigger_total{reason="size"|"time
 | Question | Value for this project |
 |---|---|
 | Interactive user experience? | Yes. A moderator or comment tool waits for the label, so responses must come back within seconds, and a fast error is better than a long wait. Hence the short 200 ms window, a bounded queue and a request timeout. |
-| p95 latency objective | End-to-end p95 below 5 s on CPU at the load test's peak (16 concurrent users). This is the k6 threshold `P95_THRESHOLD_MS=5000`. |
+| p95 latency objective | End-to-end p95 below 5 s on CPU at the load test's peak (16 concurrent users). This is the k6 threshold `P95_THRESHOLD_MS=5000`. It is a target and was not met on the test machine; see [Results on the test machine](#results-on-the-test-machine). |
 | Queue limit | `MAX_QUEUE_SIZE=64` comments (8 full batches of the default size). At the limit the service answers 429 so clients can back off. `REQUEST_TIMEOUT_S=30` bounds the wait of any accepted request. |
 
 Reasoning for the numbers: inference of one batch of 8 on CPU takes on the order of seconds, so a queue of 64 means a worst-case wait of several batches. Larger queues would only turn overload into timeouts. If the p95 objective is missed in your environment, lower `MAX_QUEUE_SIZE` or `PEAK_VUS`, or change the threshold.
@@ -273,6 +273,24 @@ Grafana loads the Prometheus data source and the dashboard from `src/grafana/pro
 | Errors and rejections | `sum by (reason)(rate(requests_rejected_total[5m]))` and `rate(inference_errors_total[5m])` | ops | Should stay at 0. Any rise means the load exceeds capacity or inference fails. |
 | In-flight requests | `http_requests_in_flight` | none | Concurrent `/classify` requests. Follows the number of load test users. |
 | Model loaded | `model_loaded` | none | Red "No" while the model downloads or loads, green "Yes" when the service is ready. |
+
+### Results on the test machine
+
+The screenshot was taken during a load test with the default settings (`MAX_BATCH_SIZE=8`, `BATCH_WINDOW_MS=200`, up to 16 virtual users). The model runs on the CPU only (the stack has no GPU configured), and the machine used for the test has a slow CPU for a model of this size (`bart-large-mnli`, about 400 million parameters). Observed values at the peak:
+
+| Indicator | Observed |
+|---|---|
+| Average batch size | 8 (full batches; the size trigger dominates) |
+| Throughput | about 1.1 comments per second |
+| p95 inference time per batch of 8 | about 9.5 s |
+| p95 batch wait time | about 9.5 s (one batch under inference ahead of the next) |
+| p95 end-to-end request latency | about 19 to 20 s |
+| Queue size | stays at about 8 (one full batch waiting) |
+| 429, 504 and inference errors | none |
+
+The end-to-end p95 is therefore well above the 5 s objective from the [Decision Checklist](#decision-checklist), and with the default threshold k6 reports the latency threshold as failed. The cause is the inference time of the CPU, not the microbatching: a request waits for the batch ahead of it (about one inference duration) and then for its own batch (another inference duration), which gives the roughly 2 x 9.5 s seen in the end-to-end panel. All requests were still answered successfully, without rejections or timeouts.
+
+On a faster CPU or a GPU the inference time drops and the 5 s objective becomes reachable. To make the load test pass on a slow machine, lower `PEAK_VUS` or raise `P95_THRESHOLD_MS`.
 
 ## Load test
 

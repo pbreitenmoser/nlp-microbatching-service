@@ -18,7 +18,7 @@ class ClassifyRequest(BaseModel):
     @classmethod
     def comment_not_blank(cls, value: str) -> str:
         # Validate only; the text is returned unchanged so the response can
-        # echo exactly what the client sent (Requirement 1.3).
+        # echo exactly what the client sent.
         if not value.strip():
             raise ValueError("comment must not be blank")
         return value
