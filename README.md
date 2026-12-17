@@ -258,8 +258,6 @@ Grafana loads the Prometheus data source and the dashboard from `src/grafana/pro
 
 ![Dashboard during a load test](docs/dashboard.png)
 
-*Screenshot of the dashboard with values recorded during a load test. The file `docs/dashboard.png` is added manually after a load test run (see [Load test](#load-test)); until then the image link is broken.*
-
 | Panel | Query | Unit | Interpretation |
 |---|---|---|---|
 | Comments per second | `rate(comments_classified_total[1m])` | ops | Throughput. It should follow the ramp of the load test and level off at the CPU capacity. |
@@ -307,10 +305,6 @@ PEAK_VUS=32 HOLD_DURATION=60s docker compose --profile loadtest up --build
 ```
 
 To run k6 from the host instead of Compose: `k6 run -e TARGET_URL=http://localhost:8080 src/loadtest/script.js`.
-
-### Screenshot
-
-After a load test, take a screenshot of the dashboard while the values are visible (time range "Last 15 minutes") and save it as `docs/dashboard.png` in the repository root. The README references this path.
 
 ### Baseline comparison: `MAX_BATCH_SIZE=1`
 
